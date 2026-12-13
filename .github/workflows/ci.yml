@@ -87,69 +87,29 @@ jobs:
       - run: npm run build
 
   release:
-    name: Prepare version PR or create GitHub release
+    name: Create or update release PR
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     concurrency:
-      group: changesets-release-main
+      group: release-please-main
       cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      issues: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: package-lock.json
-      - run: npm ci
-      - name: Require a PR-triggering token for pending changesets
+      - name: Require a token that triggers workflows on release PRs
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
-          if find .changeset -maxdepth 1 -type f -name '*.md' ! -name 'README.md' -print -quit | grep -q . && [ -z "$RELEASE_TOKEN" ]; then
-            echo "Set the RELEASE_TOKEN repository secret so the Version Packages PR triggers CI checks." >&2
+          if [ -z "$RELEASE_TOKEN" ]; then
+            echo "Set the RELEASE_TOKEN repository secret so release PRs trigger CI checks." >&2
             exit 1
           fi
-      - name: Create or update Version Packages PR
-        id: changesets
-        uses: changesets/action@v2
+      - name: Create or update release PR
+        uses: googleapis/release-please-action@v4
         with:
-          github-token: ${{ secrets.RELEASE_TOKEN || github.token }}
-          version-script: npm run release:version
-          commit-message: "chore(release): version packages"
-          pr-title: "chore(release): version packages"
-      - name: Explain GitHub-only release in Version Packages PR
-        if: steps.changesets.outputs['pr-number'] != ''
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
-          PR_NUMBER: ${{ steps.changesets.outputs['pr-number'] }}
-        run: |
-          gh pr edit "$PR_NUMBER" --body "This PR applies pending Changesets and updates the package version and changelog.
-
-          Merge this PR to create the matching GitHub tag and Release. This repository does not publish to npm."
-      - name: Create GitHub Release for version update
-        if: steps.changesets.outputs['has-changesets'] == 'false'
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
-        run: |
-          version_at_commit=$(git show "${GITHUB_SHA}:package.json" | node -e "let data = ''; process.stdin.on('data', (chunk) => data += chunk).on('end', () => console.log(JSON.parse(data).version));")
-          previous_version=$(git show "${GITHUB_SHA}^:package.json" | node -e "let data = ''; process.stdin.on('data', (chunk) => data += chunk).on('end', () => console.log(JSON.parse(data).version));")
-
-          if [ "$version_at_commit" = "$previous_version" ]; then
-            echo "No package version change in this main push."
-            exit 0
-          fi
-
-          tag="v${version_at_commit}"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo "GitHub Release $tag already exists."
-            exit 0
-          fi
-
-          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes
+          token: ${{ secrets.RELEASE_TOKEN }}
+          release-type: node
+          target-branch: main

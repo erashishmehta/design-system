@@ -57,14 +57,15 @@ npm run build
 
 ## Versioning and releases
 
-Add a Changeset Markdown file under `.changeset/` for each user-facing package
-change. Select `patch`, `minor`, or `major` and summarize the change. After a
-pull request is merged to `main` and CI passes, the release job creates or
-updates a **Version Packages** pull request. Merge that PR to update the package
-version and changelog, create a `v<version>` tag, and publish a GitHub Release.
-Releases are not published to npm. Configure the `RELEASE_TOKEN` repository
-secret with Contents and Pull requests read/write access so the generated PR
-receives normal CI checks.
+Use Conventional Commit messages for package changes: `fix:` creates a patch
+release, `feat:` creates a minor release, and `!` or a `BREAKING CHANGE:`
+footer creates a major release. After releasable commits reach `main` and CI
+passes, Release Please creates or updates a release PR. Merge that PR to update
+`package.json`, `package-lock.json`, and `CHANGELOG.md`, then create the
+`v<version>` tag and GitHub Release. This workflow does not publish to npm.
+
+Configure the `RELEASE_TOKEN` repository secret with Contents, Issues, and Pull
+requests read/write access so release PRs trigger normal CI checks.
 
 ## Useful next steps
 

@@ -1,0 +1,6 @@
+import { StyledLoader, type LoaderProps } from './Loader.styled';
+
+export const Loader = ({
+  'aria-label': ariaLabel = 'Loading',
+  ...props
+}: LoaderProps) => <StyledLoader aria-label={ariaLabel} {...props} />;

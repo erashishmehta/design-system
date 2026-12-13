@@ -1,4 +1,5 @@
 export { Button, type ButtonProps } from '@/atoms/Button/Button';
+export { Loader, type LoaderProps } from '@/atoms/Loader/Loader';
 export { SearchField, type SearchFieldProps } from '@/molecules/SearchField/SearchField';
 export { SiteHeader, type SiteHeaderProps } from '@/organisms/SiteHeader/SiteHeader';
 export {
