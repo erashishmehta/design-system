@@ -22,7 +22,6 @@
   "sideEffects": false,
   "scripts": {
     "build": "tsc -p tsconfig.build.json && vite build",
-    "release:version": "npx --yes @changesets/cli@3.2.0 version && npm install --package-lock-only --ignore-scripts",
     "storybook": "storybook dev -p 6006",
     "storybook:build": "storybook build",
     "test": "jest --config jest.config.cjs",
