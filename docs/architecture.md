@@ -55,12 +55,18 @@ npm run typecheck
 npm run build
 ```
 
+## Versioning and releases
+
+Add a Changeset Markdown file under `.changeset/` for each user-facing package
+change. Select `patch`, `minor`, or `major` and summarize the change. After the
+pull request is merged to `main` and CI passes, the release job applies pending
+changesets, updates the package version and changelog, creates a `v<version>`
+tag, and publishes a GitHub Release. Releases are not published to npm.
+
 ## Useful next steps
 
 - Add visual regression testing when the component catalog and CI are stable.
 - Add accessibility checks (for example, Storybook's accessibility addon) and
   test keyboard interaction for interactive components.
-- Establish semantic versioning, a changeset/release workflow, and package
-  publishing access before distributing the library.
 - Add design tokens for spacing, breakpoints, and component states as product
   requirements emerge; avoid adding unused token categories preemptively.
