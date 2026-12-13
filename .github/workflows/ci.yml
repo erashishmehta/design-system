@@ -87,52 +87,69 @@ jobs:
       - run: npm run build
 
   release:
-    name: Create GitHub release
+    name: Prepare version PR or create GitHub release
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    concurrency:
+      group: changesets-release-main
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v6
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: package-lock.json
-      - name: Check for pending changesets
-        id: changesets
-        shell: bash
-        run: |
-          if find .changeset -maxdepth 1 -type f -name '*.md' ! -name 'README.md' -print -quit | grep -q .; then
-            echo "pending=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "pending=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Version package and create GitHub release
-        if: steps.changesets.outputs.pending == 'true'
+      - run: npm ci
+      - name: Require a PR-triggering token for pending changesets
         env:
-          GH_TOKEN: ${{ github.token }}
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
-          npx --yes @changesets/cli@3.2.0 version
-          npm install --package-lock-only --ignore-scripts
+          if find .changeset -maxdepth 1 -type f -name '*.md' ! -name 'README.md' -print -quit | grep -q . && [ -z "$RELEASE_TOKEN" ]; then
+            echo "Set the RELEASE_TOKEN repository secret so the Version Packages PR triggers CI checks." >&2
+            exit 1
+          fi
+      - name: Create or update Version Packages PR
+        id: changesets
+        uses: changesets/action@v2
+        with:
+          github-token: ${{ secrets.RELEASE_TOKEN || github.token }}
+          version-script: npm run release:version
+          commit-message: "chore(release): version packages"
+          pr-title: "chore(release): version packages"
+      - name: Explain GitHub-only release in Version Packages PR
+        if: steps.changesets.outputs['pr-number'] != ''
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          PR_NUMBER: ${{ steps.changesets.outputs['pr-number'] }}
+        run: |
+          gh pr edit "$PR_NUMBER" --body "This PR applies pending Changesets and updates the package version and changelog.
 
-          version=$(node -p "require('./package.json').version")
-          tag="v${version}"
+          Merge this PR to create the matching GitHub tag and Release. This repository does not publish to npm."
+      - name: Create GitHub Release for version update
+        if: steps.changesets.outputs['has-changesets'] == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        run: |
+          version_at_commit=$(git show "${GITHUB_SHA}:package.json" | node -e "let data = ''; process.stdin.on('data', (chunk) => data += chunk).on('end', () => console.log(JSON.parse(data).version));")
+          previous_version=$(git show "${GITHUB_SHA}^:package.json" | node -e "let data = ''; process.stdin.on('data', (chunk) => data += chunk).on('end', () => console.log(JSON.parse(data).version));")
 
-          if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
-            if ! gh release view "$tag" >/dev/null 2>&1; then
-              gh release create "$tag" --verify-tag --title "$tag" --generate-notes
-            fi
+          if [ "$version_at_commit" = "$previous_version" ]; then
+            echo "No package version change in this main push."
             exit 0
           fi
 
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "chore(release): ${tag}"
-          git tag "$tag"
-          git push origin HEAD:main "refs/tags/${tag}"
-          gh release create "$tag" --verify-tag --title "$tag" --generate-notes
+          tag="v${version_at_commit}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "GitHub Release $tag already exists."
+            exit 0
+          fi
+
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes

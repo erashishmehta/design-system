@@ -1,6 +1,6 @@
 # Changesets
 
-Add a changeset for each pull request that changes the published design-system
+Add a changeset for each pull request that changes the versioned design-system
 package. Choose `patch` for a fix, `minor` for a backward-compatible feature,
 or `major` for a breaking change:
 
@@ -12,6 +12,11 @@ or `major` for a breaking change:
 Describe the user-facing change.
 ```
 
-After the pull request is merged to `main`, CI applies pending changesets,
-updates the package version and changelog, creates a version tag, and publishes
-a GitHub Release. This repository does not publish the package to npm.
+After a pull request with changesets is merged to `main`, CI creates or updates
+a **Version Packages** pull request. Review and merge it to update the package
+version and changelog and create a version tag and GitHub Release. This
+repository does not publish the package to npm.
+
+The release workflow uses the `RELEASE_TOKEN` repository secret so checks run
+for the generated pull request. Configure a fine-grained token with Contents
+and Pull requests read/write access for this repository.
