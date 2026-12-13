@@ -1,6 +1,6 @@
 {
   "name": "@erashishmehta/design-system",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "A React component design system built with MUI and styled-components",
   "license": "MIT",
   "type": "module",
